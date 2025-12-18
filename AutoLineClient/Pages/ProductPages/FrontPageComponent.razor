@@ -1,0 +1,439 @@
+﻿@page "/front"
+@using AutoLineSharedLibrary.Models
+@inject IProductService ClientService
+@inject ICategoryService CategoryService
+@inject NavigationManager Navigation
+
+<div class="products-container">
+    <!-- Page Header -->
+    <div class="page-header mb-4">
+        <h2 class="page-title">Our Products</h2>
+        <p class="page-subtitle">Discover our collection of premium vehicles</p>
+    </div>
+
+    @if (ProductList is null)
+    {
+        <div class="loading-container">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-3">Loading products...</p>
+        </div>
+    }
+    else
+    {
+        <!-- Search and Filters Section -->
+        <div class="search-filters-wrapper">
+            <!-- Search Bar -->
+            <div class="search-bar-container">
+                <div class="search-bar">
+                    <span class="search-icon">🔍</span>
+                    <input 
+                        type="text" 
+                        class="search-input" 
+                        placeholder="Search vehicles by name, brand, or category"
+                        @bind="SearchQuery"
+                        @bind:event="oninput"
+                        @onkeyup="OnSearchInput" />
+                    @if (!string.IsNullOrEmpty(SearchQuery))
+                    {
+                        <button class="search-clear" @onclick="ClearSearch" title="Clear search">
+                            <span class="icon">✖</span>
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <!-- Toggle Filters Button (Mobile) -->
+            <button class="btn-toggle-filters d-lg-none" @onclick="ToggleFiltersPanel">
+                <span class="icon">🔧</span>
+                <span>Filters</span>
+                <span class="chevron-symbol">@((ShowFiltersPanel) ? "▴" : "▾")</span>
+            </button>
+
+            <!-- Filters Panel -->
+            <div class="filters-panel @(ShowFiltersPanel ? "show" : "")">
+                <div class="filters-header d-lg-none">
+                    <h5 class="filters-title">Filters</h5>
+                    <button class="btn-close-filters" @onclick="ToggleFiltersPanel">
+                        <span class="icon">✖</span>
+                    </button>
+                </div>
+
+                <div class="filters-content">
+                    <!-- Category Filter -->
+                    <div class="filter-group">
+                        <label class="filter-label">Category</label>
+                        <select class="filter-select" @bind="SelectedCategory">
+                            <option value="">All Categories</option>
+                            @foreach (var cat in GetAvailableCategories())
+                            {
+                                <option value="@cat">@cat</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Price Range Filter -->
+                    <div class="filter-group">
+                        <label class="filter-label">Price Range</label>
+                        <div class="price-range-inputs">
+                            <div class="price-input-group">
+                                <label class="price-label">Min</label>
+                                <input type="number" class="price-input" @bind="MinPrice" placeholder="Min" />
+                            </div>
+                            <div class="price-separator">—</div>
+                            <div class="price-input-group">
+                                <label class="price-label">Max</label>
+                                <input type="number" class="price-input" @bind="MaxPrice" placeholder="Max" />
+                            </div>
+                        </div>
+                        <div class="price-display">
+                            @if (MinPrice > 0) { <span>@MinPrice.ToString("N0")</span> }
+                            @if (MaxPrice > 0) { <span> — @MaxPrice.ToString("N0")</span> }
+                        </div>
+                    </div>
+
+                    <!-- Fuel Type Filter -->
+                    <div class="filter-group">
+                        <label class="filter-label">Fuel Type</label>
+                        <select class="filter-select" @bind="SelectedFuelType">
+                            <option value="">All Fuel Types</option>
+                            @foreach (var fuel in GetAvailableFuelTypes())
+                            {
+                                <option value="@fuel">@fuel</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Transmission Filter -->
+                    <div class="filter-group">
+                        <label class="filter-label">Transmission</label>
+                        <select class="filter-select" @bind="SelectedTransmission">
+                            <option value="">All Transmissions</option>
+                            @foreach (var trans in GetAvailableTransmissions())
+                            {
+                                <option value="@trans">@trans</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Year Range Filter -->
+                    <div class="filter-group">
+                        <label class="filter-label">Year Range</label>
+                        <div class="year-range-inputs">
+                            <div class="year-input-group">
+                                <label class="year-label">From</label>
+                                <input type="number" class="year-input" @bind="MinYear" placeholder="Min Year" min="1970" max="2025" />
+                            </div>
+                            <div class="year-separator">—</div>
+                            <div class="year-input-group">
+                                <label class="year-label">To</label>
+                                <input type="number" class="year-input" @bind="MaxYear" placeholder="Max Year" min="1970" max="2025" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Availability Switch -->
+                    <div class="filter-group">
+                        <label class="filter-label">Availability</label>
+                        <div class="availability-switch">
+                            <input type="checkbox" id="availability-toggle" class="switch-input" @bind="ShowOnlyAvailable" />
+                            <label for="availability-toggle" class="switch-label">
+                                <span class="switch-toggle"></span>
+                                <span class="switch-text">@(ShowOnlyAvailable ? "In Stock Only" : "All Items")</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Reset Filters Button -->
+                    <button class="btn-reset-filters" @onclick="ResetFilters">
+                        <span class="icon">↻</span>
+                        Reset Filters
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Count -->
+        <div class="results-info">
+            <span class="results-count">
+                @if (FilteredProductList.Any())
+                {
+                    <span>Showing <strong>@FilteredProductList.Count()</strong> vehicle@(FilteredProductList.Count() != 1 ? "s" : "")</span>
+                }
+                else
+                {
+                    <span>No vehicles match your filters</span>
+                }
+            </span>
+        </div>
+
+        <!-- Products Grid -->
+        @if (!FilteredProductList.Any())
+        {
+            <div class="empty-state">
+                <div class="empty-icon">🚗</div>
+                <p>No vehicles found matching your criteria.</p>
+                <button class="btn-reset-link" @onclick="ResetFilters">Clear all filters</button>
+            </div>
+        }
+        else
+        {
+            <div class="row g-4 products-grid">
+                @foreach (var p in FilteredProductList)
+                {
+                    <div class="col-md-6 col-lg-4">
+                        <div class="product-card">
+                            <div class="product-image-container">
+                                <img src="@p.ImageUrl" class="product-image" alt="@p.Name" />
+                                @if (IsNewProduct(p.DateUploaded))
+                                {
+                                    <span class="product-badge">NEW</span>
+                                }
+                                @if (!p.Available)
+                                {
+                                    <span class="product-badge-sold">SOLD</span>
+                                }
+                                <div class="product-overlay">
+                                    <div class="product-details-overlay">
+                                        <p class="product-description-preview">@GetDescriptionPreview(p.Description)</p>
+                                        <div class="product-specs">
+                                            <span class="spec-item">📈 @p.Mileage.ToString("N0") km</span>
+                                            <span class="spec-item">⛽ @p.FuelType</span>
+                                            <span class="spec-item">⚙️ @p.Transmission</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <!-- Stock Indicator -->
+                                <div class="product-stock-indicator">
+                                    @if (p.Quantity == 0)
+                                    {
+                                        <span class="stock-badge out-of-stock">Out of Stock</span>
+                                    }
+                                    else if (p.Quantity < 3)
+                                    {
+                                        <span class="stock-badge low-stock">Only @p.Quantity left!</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="stock-badge in-stock">@p.Quantity available</span>
+                                    }
+                                </div>
+                            </div>
+                            <div class="product-card-body">
+                                <div class="product-header">
+                                    <h5 class="product-title">@p.Name</h5>
+                                    <span class="product-condition @GetConditionClass(p.Condition)">@p.Condition</span>
+                                </div>
+                                <p class="product-brand-year">@p.Brand • @p.Year</p>
+                                <div class="product-category-badge">@p.Category?.Name</div>
+                                <div class="product-footer">
+                                       <span class="product-price">@p.Price.ToString("N0") DT</span>
+                                       @if (!p.Available)
+                                       {
+                                           <span class="product-unavailable">Sold</span>
+                                       }
+                                       <AuthorizeView Roles="User">
+                                           <Authorized>
+                                               <button class="btn btn-sm btn-primary ms-2" disabled="@(p.Quantity == 0)" @onclick="() => OnBuy(p.Id)">
+                                                   @(p.Quantity == 0 ? "Sold Out" : "Buy")
+                                               </button>
+                                           </Authorized>
+                                       </AuthorizeView>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    }
+</div>
+
+
+@code {
+    private List<Product>? ProductList;
+    private List<Product> FilteredProductList = new();
+
+    // Search and filter properties
+    private string SearchQuery = string.Empty;
+    private string SelectedCategory = string.Empty;
+    private decimal MinPrice = 0;
+    private decimal MaxPrice = 0;
+    private string SelectedFuelType = string.Empty;
+    private string SelectedTransmission = string.Empty;
+    private int MinYear = 1970;
+    private int MaxYear = 2025;
+    private bool ShowOnlyAvailable = false;
+    private bool ShowFiltersPanel = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Load both products and categories
+        await CategoryService.RefreshCategories();  // Load categories first
+        await RetrieveProducts();                   // Then load products
+    }
+
+    private async Task RetrieveProducts()
+    {
+        try
+        {
+            System.Diagnostics.Debug.WriteLine("[FrontPageComponent] Starting to load products...");
+            await ClientService.LoadAllProducts();
+            System.Diagnostics.Debug.WriteLine($"[FrontPageComponent] Loaded {ClientService.AllProducts.Count} products from service");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[FrontPageComponent] Exception during LoadAllProducts: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"[FrontPageComponent] Stack trace: {ex.StackTrace}");
+        }
+
+        ProductList = await ClientService.GetAllProducts(false) ?? new List<Product>();
+        System.Diagnostics.Debug.WriteLine($"[FrontPageComponent] ProductList now contains {ProductList.Count} items");
+        
+        ApplyFilters();
+    }
+
+
+    private void ApplyFilters()
+    {
+        if (ProductList == null)
+        {
+            FilteredProductList = new();
+            return;
+        }
+
+        FilteredProductList = ProductList
+            .Where(p => 
+                // Search filter (name, brand, category)
+                (string.IsNullOrEmpty(SearchQuery) || 
+                 p.Name.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase) ||
+                 p.Brand.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase) ||
+                 (p.Category != null && p.Category.Name!.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase))) &&
+        
+                // Category filter
+                (string.IsNullOrEmpty(SelectedCategory) || 
+                 (p.Category != null && p.Category.Name!.Equals(SelectedCategory, StringComparison.OrdinalIgnoreCase))) &&
+        
+                // Price filter
+                (MinPrice <= 0 || p.Price >= MinPrice) &&
+                (MaxPrice <= 0 || p.Price <= MaxPrice) &&
+        
+                // Fuel type filter
+                (string.IsNullOrEmpty(SelectedFuelType) || 
+                 p.FuelType.Equals(SelectedFuelType, StringComparison.OrdinalIgnoreCase)) &&
+        
+                // Transmission filter
+                (string.IsNullOrEmpty(SelectedTransmission) || 
+                 p.Transmission.Equals(SelectedTransmission, StringComparison.OrdinalIgnoreCase)) &&
+        
+                // Year range filter
+                (MinYear <= 0 || p.Year >= MinYear) &&
+                (MaxYear <= 0 || p.Year <= MaxYear) &&
+        
+                // Availability filter
+                (!ShowOnlyAvailable || p.Available)
+            )
+            .ToList();
+    }
+
+    private void OnSearchInput()
+    {
+        ApplyFilters();
+    }
+
+    private void ClearSearch()
+    {
+        SearchQuery = string.Empty;
+        ApplyFilters();
+    }
+
+    private void ToggleFiltersPanel()
+    {
+        ShowFiltersPanel = !ShowFiltersPanel;
+    }
+
+    private void ResetFilters()
+    {
+        SearchQuery = string.Empty;
+        SelectedCategory = string.Empty;
+        MinPrice = 0;
+        MaxPrice = 0;
+        SelectedFuelType = string.Empty;
+        SelectedTransmission = string.Empty;
+        MinYear = 1970;
+        MaxYear = 2025;
+        ShowOnlyAvailable = false;
+        ShowFiltersPanel = false;
+        ApplyFilters();
+    }
+
+    private List<string> GetAvailableCategories()
+    {
+        if (ProductList == null) return new();
+    
+        return ProductList
+            .Where(p => p.Category != null && !string.IsNullOrEmpty(p.Category.Name))
+            .Select(p => p.Category!.Name!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(c => c)
+            .ToList();
+    }
+
+
+    private List<string> GetAvailableFuelTypes()
+    {
+        if (ProductList == null) return new();
+    
+        return ProductList
+            .Select(p => p.FuelType)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(f => f)
+            .ToList();
+    }
+
+    private List<string> GetAvailableTransmissions()
+    {
+        if (ProductList == null) return new();
+    
+        return ProductList
+            .Select(p => p.Transmission)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(t => t)
+            .ToList();
+    }
+
+    bool IsNewProduct(DateTime? dateUploaded)
+    {
+        if (!dateUploaded.HasValue)
+            return false;
+    
+        int maxDays = 30;
+        int daysSinceUpload = (DateTime.Now - dateUploaded.Value).Days;
+        return daysSinceUpload <= maxDays;
+    }
+
+    string GetDescriptionPreview(string description)
+    {
+        if (string.IsNullOrEmpty(description))
+            return string.Empty;
+
+        int maxLength = 100;
+        if (description.Length > maxLength)
+        {
+            return $"{description.Substring(0, maxLength)}...";
+        }
+        return description;
+    }
+
+    string GetConditionClass(string condition)
+    {
+        return condition?.ToLower() == "neuve" ? "condition-new" : "condition-used";
+    }
+
+    private Task OnBuy(int productId)
+    {
+        Navigation.NavigateTo($"/order/create/{productId}");
+        return Task.CompletedTask;
+    }
+}

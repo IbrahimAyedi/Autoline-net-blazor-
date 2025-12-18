@@ -1,0 +1,205 @@
+@page "/order/create/{ProductId:int}"
+@using AutoLineSharedLibrary.Models
+@using AutoLineSharedLibrary.Responses
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Authorization
+@inject IOrderService OrderService
+@inject IProductService ProductService
+@inject NavigationManager Navigation
+@inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider AuthenticationStateProvider
+@attribute [Authorize]
+
+<div class="container mt-4">
+    <h2>Créer une commande</h2>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+
+    @if (isLoadingProduct)
+    {
+        <div class="alert alert-info">Chargement du produit...</div>
+    }
+    else if (product is null)
+    {
+        <div class="alert alert-warning">Produit introuvable.</div>
+    }
+    else if (orderDto == null || orderDto.ProductId <= 0)
+    {
+        <div class="alert alert-warning">Initialisation du formulaire...</div>
+    }
+    else
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+                <h5 class="card-title">@product.Name (@product.Brand)</h5>
+                <p class="card-text">@product.Price.ToString("N0") DT</p>
+                <p class="card-text"><strong>Transmission:</strong> @product.Transmission</p>
+                <p class="card-text"><strong>Carburant:</strong> @product.FuelType</p>
+                <p class="card-text"><strong>Quantité dispo:</strong> @product.Quantity</p>
+            </div>
+        </div>
+
+        <EditForm Model="orderDto" OnValidSubmit="HandleSubmit" OnInvalidSubmit="HandleInvalidSubmit">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="alert alert-danger" style="@(showValidationSummary ? "" : "display:none;")" />
+
+            <div class="mb-3">
+                <label class="form-label">Nom complet <span class="text-danger">*</span></label>
+                <InputText class="form-control" @bind-Value="orderDto.CustomerName" />
+                <ValidationMessage For="@(() => orderDto.CustomerName)" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Téléphone (optionnel)</label>
+                <InputText class="form-control" @bind-Value="orderDto.CustomerPhone" />
+                <ValidationMessage For="@(() => orderDto.CustomerPhone)" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Note (optionnel)</label>
+                <InputTextArea class="form-control" @bind-Value="orderDto.Note" rows="3" />
+                <ValidationMessage For="@(() => orderDto.Note)" />
+            </div>
+            <button class="btn btn-primary" type="submit" disabled="@(isSubmitting || IsOutOfStock)">Soumettre commande</button>
+            @if (IsOutOfStock)
+            {
+                <span class="text-danger ms-2">Produit en rupture de stock.</span>
+            }
+        </EditForm>
+    }
+</div>
+
+@code {
+    [Parameter] public int ProductId { get; set; }
+
+    private Product? product;
+    private OrderCreateDto? orderDto;
+    private bool isSubmitting;
+    private bool isLoadingProduct = true;
+    private string? errorMessage;
+    private bool showValidationSummary = false;
+    private bool IsOutOfStock => product != null && product.Quantity <= 0;
+
+    protected override void OnParametersSet()
+    {
+    
+        if (orderDto == null && ProductId > 0)
+        {
+            orderDto = new OrderCreateDto
+            {
+                ProductId = ProductId,  
+                CustomerName = string.Empty,
+                CustomerPhone = null,
+                Note = null
+            };
+        }
+        else if (orderDto != null && orderDto.ProductId != ProductId && ProductId > 0)
+        {
+            orderDto.ProductId = ProductId;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+   
+        if (orderDto == null && ProductId > 0)
+        {
+            orderDto = new OrderCreateDto
+            {
+                ProductId = ProductId,
+                CustomerName = string.Empty,
+                CustomerPhone = null,
+                Note = null
+            };
+        }
+
+   
+        isLoadingProduct = true;
+        product = await ProductService.GetProductById(ProductId);
+        isLoadingProduct = false;
+
+ 
+        try
+        {
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            var user = authState.User;
+            if (user != null && user.Identity != null && user.Identity.IsAuthenticated && user.IsInRole("Admin"))
+            {
+               
+                Navigation.NavigateTo("/admin/dashboard", forceLoad: false);
+                return;
+            }
+        }
+        catch {}
+
+        if (product == null)
+        {
+            errorMessage = "Produit introuvable.";
+            return;
+        }
+
+
+        if (orderDto != null && orderDto.ProductId != product.Id)
+        {
+            orderDto.ProductId = product.Id;
+        }
+    }
+
+    private void HandleInvalidSubmit(EditContext editContext)
+    {
+
+        showValidationSummary = true;
+        
+
+        var validationErrors = new System.Text.StringBuilder();
+        foreach (var error in editContext.GetValidationMessages())
+        {
+            validationErrors.AppendLine(error);
+        }
+        
+        errorMessage = $"Veuillez corriger les erreurs dans le formulaire. Erreurs: {validationErrors}";
+        StateHasChanged();
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (product == null || orderDto == null || orderDto.ProductId <= 0)
+        {
+            errorMessage = "Produit introuvable ou formulaire non initialisé.";
+            return;
+        }
+
+
+        if (orderDto.ProductId != product.Id)
+        {
+            orderDto.ProductId = product.Id;
+        }
+
+        isSubmitting = true;
+        errorMessage = null;
+        showValidationSummary = false;
+
+        try
+        {
+            var response = await OrderService.PlaceOrder(orderDto);
+            if (response.Flag)
+            {
+                Navigation.NavigateTo("/myorders");
+            }
+            else
+            {
+                errorMessage = response.Message ?? "Échec de la commande.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Erreur: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+}
+

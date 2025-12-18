@@ -1,0 +1,210 @@
+﻿@using AutoLineSharedLibrary.Models
+@inject IProductService ClientService
+
+<section class="featured-section">
+    <div class="featured-container">
+        <!-- Section Header -->
+        <div class="featured-header">
+            <div class="header-content">
+                <h2 class="featured-title">Featured Vehicles</h2>
+                <p class="featured-subtitle">Discover our latest premium cars</p>
+            </div>
+        </div>
+
+        <!-- Loading State -->
+        @if (IsLoading)
+        {
+            <div class="loading-state">
+                <div class="spinner"></div>
+                <p>Loading featured vehicles...</p>
+            </div>
+        }
+        @* Empty State *@
+        else if (DisplayedProducts == null || !DisplayedProducts.Any())
+        {
+            <div class="empty-state">
+                <div class="empty-icon">🚗</div>
+                <p class="empty-text">No featured vehicles available at the moment.</p>
+            </div>
+        }
+        @* Products Grid *@
+        else
+        {
+            <div class="products-grid">
+                @foreach (var product in DisplayedProducts)
+                {
+                    <article class="product-card">
+                        <!-- Image Container -->
+                        <div class="product-image-wrapper">
+                            <img src="@product.ImageUrl" alt="@product.Name" class="product-image" loading="lazy" />
+                            
+                            <!-- New Badge -->
+                            @if (IsNewProduct(product.DateUploaded))
+                            {
+                                <span class="badge-new">New</span>
+                            }
+                            
+                            <!-- Overlay -->
+                            <div class="product-overlay">
+                                    <a href="@($"/product/{product.Id}")" class="overlay-button">
+                                    <span>View Details</span>
+                                    <span class="icon">➜</span>
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- Product Info -->
+                        <div class="product-info">
+                            <div class="product-header">
+                                <h3 class="product-name">@product.Name</h3>
+                                <p class="product-brand">@product.Brand</p>
+                            </div>
+
+                            <!-- Product Specs -->
+                            <div class="product-specs">
+                                <span class="spec-item">🗓️ @product.Year</span>
+                                <span class="spec-item">📈 @product.Mileage.ToString("N0") km</span>
+                            </div>
+
+                            <!-- Specs Row 2 -->
+                            <div class="product-specs">
+                                <span class="spec-item">⛽ @product.FuelType</span>
+                                <span class="spec-item">⚙️ @product.Transmission</span>
+                            </div>
+
+                            <!-- Footer -->
+                            <!-- Stock Indicator -->
+                            <div class="product-stock-indicator">
+                                @if (product.Quantity == 0)
+                                {
+                                    <span class="stock-badge out-of-stock">Out of Stock</span>
+                                }
+                                else if (product.Quantity < 3)
+                                {
+                                    <span class="stock-badge low-stock">Only @product.Quantity left!</span>
+                                }
+                                else
+                                {
+                                    <span class="stock-badge in-stock">@product.Quantity available</span>
+                                }
+                            </div>
+
+                            <div class="product-footer">
+                                <span class="product-price">@product.Price.ToString("N0") DT</span>
+                                <a href="@($"/product/{product.Id}")" class="btn-view-details">
+                                    Details
+                                    ▶
+                                </a>
+                                <AuthorizeView Roles="User">
+                                    <Authorized>
+                                        <button class="btn btn-sm btn-primary ms-2" disabled="@(product.Quantity == 0)" @onclick="() => OnBuy(product.Id)">
+                                            @(product.Quantity == 0 ? "Sold Out" : "Buy")
+                                        </button>
+                                    </Authorized>
+                                </AuthorizeView>
+                            </div>
+                        </div>
+                    </article>
+                }
+            </div>
+
+            <!-- Pagination -->
+            @if (TotalPages > 1)
+            {
+                <nav class="pagination-container">
+                    <button class="pagination-btn" @onclick="PreviousPage" disabled="@IsFirstPage">
+                        <span class="icon">◀</span>
+                        Previous
+                    </button>
+                    
+                    <div class="pagination-info">
+                        <span>Page @CurrentPage of @TotalPages</span>
+                    </div>
+                    
+                    <button class="pagination-btn" @onclick="NextPage" disabled="@IsLastPage">
+                        Next
+                        <span class="icon">▶</span>
+                    </button>
+                </nav>
+            }
+        }
+    </div>
+</section>
+
+@code {
+    [Inject]
+    private NavigationManager Navigation { get; set; } = default!;
+
+    private List<Product> AllProducts { get; set; } = new();
+    private List<Product> DisplayedProducts { get; set; } = new();
+    private bool IsLoading { get; set; } = true;
+
+    // Pagination
+    private int CurrentPage { get; set; } = 1;
+    private int PageSize { get; set; } = 8;
+    private int TotalPages => (int)Math.Ceiling((double)AllProducts.Count / PageSize);
+
+    private bool IsFirstPage => CurrentPage == 1;
+    private bool IsLastPage => CurrentPage >= TotalPages;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadFeaturedProducts();
+    }
+
+
+    private async Task LoadFeaturedProducts()
+    {
+        try
+        {
+            IsLoading = true;
+            try
+            {
+                await ClientService.LoadAllProducts();
+            }
+            catch
+            {}
+
+            AllProducts = await ClientService.GetAllProducts(featuredProducts: true);
+            CurrentPage = 1;
+            UpdateDisplayedProducts();
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+
+    private void UpdateDisplayedProducts()
+    {
+        var skip = (CurrentPage - 1) * PageSize;
+        DisplayedProducts = AllProducts
+            .Skip(skip)
+            .Take(PageSize)
+            .ToList();
+    }
+
+    private void NextPage()
+    {
+        if (IsLastPage) return;
+        CurrentPage++;
+        UpdateDisplayedProducts();
+    }
+
+
+    private void PreviousPage()
+    {
+        if (IsFirstPage) return;
+        CurrentPage--;
+        UpdateDisplayedProducts();
+    }
+
+    private bool IsNewProduct(DateTime? dateUploaded)
+    {
+        if (!dateUploaded.HasValue) return false;
+        return dateUploaded.Value >= DateTime.Now.AddDays(-7);
+    }
+
+    private void OnBuy(int productId) => Navigation.NavigateTo($"/order/create/{productId}");
+}

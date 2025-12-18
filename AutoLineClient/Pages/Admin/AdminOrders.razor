@@ -1,0 +1,179 @@
+@page "/admin/orders"
+@using AutoLineSharedLibrary.Models
+@using AutoLineSharedLibrary.Responses
+@using AutoLineClient.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize(Roles = "Admin")]
+@inject IOrderService OrderService
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<div class="container-fluid mt-4">
+    <div class="row mb-4">
+        <div class="col">
+            <h2>Order Management</h2>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <div class="alert alert-info">@message</div>
+    }
+
+    @if (isLoading)
+    {
+        <div class="alert alert-info text-center">
+            <i class="bi bi-hourglass-split"></i> Loading orders...
+        </div>
+    }
+    else if (orders.Count == 0)
+    {
+        <div class="alert alert-info text-center">
+            <p>No orders found.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Order ID</th>
+                        <th>Product</th>
+                        <th>Customer</th>
+                        <th>Phone</th>
+                        <th>Price</th>
+                        <th>Status</th>
+                        <th>Date Created</th>
+                        <th>Notes</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var order in orders)
+                    {
+                        <tr>
+                            <td><strong>#@order.Id</strong></td>
+                            <td>@order.ProductName (@order.ProductBrand)</td>
+                            <td>@order.CustomerName</td>
+                            <td>@order.CustomerPhone</td>
+                            <td class="fw-bold">@order.ProductPrice.ToString("F2") DT</td>
+                            <td>
+                                @if (order.Status == "Pending")
+                                {
+                                    <span class="badge bg-warning text-dark">@order.Status</span>
+                                }
+                                else if (order.Status == "Confirmed")
+                                {
+                                    <span class="badge bg-success">@order.Status</span>
+                                }
+                                else if (order.Status == "Rejected")
+                                {
+                                    <span class="badge bg-danger">@order.Status</span>
+                                }
+                            </td>
+                            <td>@order.DateCreated.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(order.Note))
+                                {
+                                    <span title="@order.Note">
+                                        @((order.Note.Length > 30) ? $"{order.Note.Substring(0, 30)}..." : order.Note)
+                                    </span>
+                                }
+                            </td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-primary me-2" @onclick="@(() => NavigateToDetails(order.Id))">
+                                    <i class="bi bi-eye"></i> View
+                                </button>
+                                @if (order.Status == "Pending")
+                                {
+                                    <button class="btn btn-sm btn-success me-2" @onclick="@(() => ConfirmOrder(order.Id))">
+                                        <i class="bi bi-check-circle"></i> Confirm
+                                    </button>
+                                    <button class="btn btn-sm btn-danger" @onclick="@(() => RejectOrder(order.Id))">
+                                        <i class="bi bi-x-circle"></i> Reject
+                                    </button>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">No Actions</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private List<OrderDto> orders = new();
+    private bool isLoading = true;
+    private string? message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (authState?.User?.Identity?.IsAuthenticated != true || !authState.User.IsInRole("Admin"))
+        {
+            Navigation.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
+        await LoadOrders();
+    }
+
+    private async Task LoadOrders()
+    {
+        isLoading = true;
+        try
+        {
+            orders = await OrderService.AdminGetOrders(1, 100);
+        }
+        catch (Exception ex)
+        {
+            message = $"Error loading orders: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ConfirmOrder(int orderId)
+    {
+        var response = await OrderService.AdminConfirm(orderId);
+        message = response.Flag ? "Order confirmed successfully." : $"Error: {response.Message}";
+        await LoadOrders();
+    }
+
+    private async Task RejectOrder(int orderId)
+    {
+        var response = await OrderService.AdminReject(orderId);
+        message = response.Flag ? "Order rejected successfully." : $"Error: {response.Message}";
+        await LoadOrders();
+    }
+
+    private void NavigateToDetails(int orderId)
+    {
+        Navigation.NavigateTo($"/admin/orders/{orderId}");
+    }
+}
+
+<style>
+    .table-responsive {
+        overflow-x: auto;
+    }
+
+    .btn-sm {
+        padding: 0.25rem 0.5rem;
+        font-size: 0.8rem;
+    }
+
+    .badge {
+        padding: 0.5rem 0.75rem;
+        font-size: 0.85rem;
+    }
+</style>

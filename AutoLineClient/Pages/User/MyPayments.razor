@@ -1,0 +1,82 @@
+@page "/mypayments"
+@using AutoLineSharedLibrary.Responses
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Authorization
+@inject PaymentApiService PaymentService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<link href="css/payment.css" rel="stylesheet" />
+
+@attribute [Authorize]
+
+<div class="container mt-4">
+    <h3>Mes Paiements</h3>
+
+    @if (isLoading)
+    {
+        <div class="card card-black p-3">Chargement...</div>
+    }
+    else if (!string.IsNullOrEmpty(error))
+    {
+        <div class="alert alert-danger">@error</div>
+    }
+    else
+    {
+        <div class="card card-black p-3">
+            <table class="table table-dark table-striped table-hover">
+                <thead>
+                    <tr>
+                        <th>Order</th>
+                        <th>Amount</th>
+                        <th>Method</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in payments)
+                    {
+                        <tr>
+                            <td>@p.OrderId</td>
+                            <td>@p.Amount.ToString("N0") DT</td>
+                            <td>@p.PaymentMethod</td>
+                            <td><span class="badge @GetStatusClass(p.PaymentStatus)">@p.PaymentStatus</span></td>
+                            <td>@p.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private List<PaymentResponseDto> payments = new();
+    private bool isLoading = true;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+        if (auth.User?.Identity?.IsAuthenticated != true) return;
+
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        isLoading = true; error = null;
+        try { payments = await PaymentService.GetMyPayments(); }
+        catch (Exception ex) { error = ex.Message; }
+        isLoading = false;
+    }
+
+    private string GetStatusClass(string status) => status switch
+    {
+        "Pending" => "badge-pending",
+        "Paid" => "badge-paid",
+        "Failed" => "badge-failed",
+        "Refunded" => "badge-refunded",
+        _ => "badge-secondary"
+    };
+}

@@ -1,0 +1,15 @@
+wwwroot\css\admin.css
+wwwroot\css\app.css
+wwwroot\css\auth.css
+wwwroot\css\bootstrap\bootstrap.min.css
+wwwroot\css\bootstrap\bootstrap.min.css.map
+wwwroot\css\payment.css
+wwwroot\css\theme.css
+wwwroot\css\variables.css
+wwwroot\favicon.png
+wwwroot\Fonts\Avenir Next LT Pro Regular.otf
+wwwroot\icon-192.png
+wwwroot\icon-512.png
+wwwroot\images\AutoLine.png
+wwwroot\index.html
+wwwroot\manifest.webmanifest

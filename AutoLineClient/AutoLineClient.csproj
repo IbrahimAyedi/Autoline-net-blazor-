@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+        <!-- Service worker assets manifest removed to avoid publishing app-owned JS.
+          PWA/service-worker support was intentionally disabled as part of the
+          "no app JavaScript" policy. Blazor runtime and vendor static webassets
+          (e.g. Syncfusion) remain untouched. -->
+  </PropertyGroup>
+
+  <ItemGroup>
+  <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="8.0.22" />
+  <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="8.0.22" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="8.0.22" PrivateAssets="all" />
+    <PackageReference Include="Syncfusion.Blazor.Navigations" Version="31.2.15" />
+    <PackageReference Include="Syncfusion.Blazor.Themes" Version="31.2.15" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AutoLineSharedLibrary\AutoLineSharedLibrary.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="AutloLineImage\" />
+    <Folder Include="Pages\CategoryPages\" />
+  </ItemGroup>
+
+</Project>

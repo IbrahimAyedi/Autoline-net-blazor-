@@ -1,0 +1,99 @@
+@page "/admin/users"
+@using AutoLineClient.Services
+@using AutoLineClient.Components
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@attribute [Authorize(Roles = "Admin")]
+@inject IAdminService AdminService
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<div class="admin-page">
+    <h2 class="admin-title">Manage Users</h2>
+
+    @if (IsLoading)
+    {
+        <div>Loading...</div>
+    }
+    else
+    {
+        <table class="table admin-table">
+            <thead>
+                <tr>
+                    <th>Id</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Active</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var u in UserList ?? new())
+                {
+                    <tr>
+                        <td>@u.Id</td>
+                        <td>@u.Name</td>
+                        <td>@u.Email</td>
+                        <td>@u.Role</td>
+                        <td>@(u.IsActive ? "Yes" : "No")</td>
+                        <td>
+                            <button class="btn btn-sm btn-danger" @onclick="() => ConfirmDelete(u.Id)">Delete</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+<ConfirmDialog @ref="confirmDialog" 
+               Title="Delete User" 
+               Message="Delete this user? This will deactivate the account."
+               ConfirmText="Delete"
+               OnResult="HandleDeleteResult" />
+
+@code {
+    private List<User>? UserList;
+    private bool IsLoading = true;
+    private ConfirmDialog? confirmDialog;
+    private int? pendingDeleteId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var userPrincipal = authState.User;
+        if (userPrincipal == null || userPrincipal.Identity == null || !userPrincipal.Identity.IsAuthenticated || !userPrincipal.IsInRole("Admin"))
+        {
+            Navigation.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
+        UserList = await AdminService.GetUsersAsync();
+        IsLoading = false;
+    }
+
+    private void ConfirmDelete(int id)
+    {
+        pendingDeleteId = id;
+        if (confirmDialog != null)
+        {
+            confirmDialog.ShowDialog();
+        }
+    }
+
+    private async Task HandleDeleteResult(bool confirmed)
+    {
+        if (confirmed && pendingDeleteId.HasValue)
+        {
+            var resp = await AdminService.DeleteUserAsync(pendingDeleteId.Value);
+            if (resp != null && resp.Flag)
+            {
+                UserList = await AdminService.GetUsersAsync();
+                StateHasChanged();
+            }
+        }
+        pendingDeleteId = null;
+    }
+}

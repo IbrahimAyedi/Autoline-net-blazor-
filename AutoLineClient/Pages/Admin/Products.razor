@@ -1,0 +1,160 @@
+@page "/admin/products"
+@using AutoLineClient.Services
+@using AutoLineClient.Components
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@attribute [Authorize(Roles = "Admin")]
+@inject IAdminService AdminService
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+@inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider AuthenticationStateProvider
+
+<div class="admin-page">
+    <h2 class="admin-title">Manage Products</h2>
+
+    @if (IsLoading)
+    {
+        <div>Loading...</div>
+    }
+    else
+    {
+        @if (!string.IsNullOrEmpty(ErrorMessage))
+        {
+            <div class="alert alert-danger">@ErrorMessage</div>
+        }
+        
+        @if (!string.IsNullOrEmpty(SuccessMessage))
+        {
+            <div class="alert alert-success">@SuccessMessage</div>
+        }
+        
+        <table class="table admin-table">
+            <thead>
+                <tr>
+                    <th>Id</th>
+                    <th>Title</th>
+                    <th>Price</th>
+                    <th>Quantity</th>
+                    <th>Available</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in productList ?? new())
+                {
+                    <tr>
+                        <td>@p.Id</td>
+                        <td>@p.Name</td>
+                        <td>@p.Price</td>
+                        <td>
+                            @if (p.Quantity == 0)
+                            {
+                                <span class="badge bg-danger">Out of Stock</span>
+                            }
+                            else if (p.Quantity < 5)
+                            {
+                                <span class="badge bg-warning">@p.Quantity</span>
+                            }
+                            else
+                            {
+                                <span>@p.Quantity</span>
+                            }
+                        </td>
+                        <td>@(p.Available ? "Yes" : "No")</td>
+                        <td>
+                            <a class="btn btn-sm btn-orange-outline" href="/admin/products/edit/@p.Id">Edit</a>
+                            <button class="btn btn-sm btn-danger" @onclick="() => ConfirmDelete(p.Id)" disabled="@IsDeleting">
+                                @if (IsDeleting)
+                                {
+                                    <span>Deleting...</span>
+                                }
+                                else
+                                {
+                                    <span>Delete</span>
+                                }
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+<ConfirmDialog @ref="confirmDialog" 
+               Title="Delete Product" 
+               Message="Permanently delete this product? This action cannot be undone."
+               ConfirmText="Delete"
+               OnResult="HandleDeleteResult" />
+
+@code {
+    private List<Product>? productList;
+    private bool IsLoading = true;
+    private bool IsDeleting = false;
+    private string? ErrorMessage = null;
+    private string? SuccessMessage = null;
+    private ConfirmDialog? confirmDialog;
+    private int? pendingDeleteId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var userPrincipal = authState.User;
+        if (userPrincipal == null || userPrincipal.Identity == null || !userPrincipal.Identity.IsAuthenticated || !userPrincipal.IsInRole("Admin"))
+        {
+            Navigation.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
+        productList = await AdminService.GetProductsAsync();
+        IsLoading = false;
+    }
+
+    private void ConfirmDelete(int id)
+    {
+        pendingDeleteId = id;
+        if (confirmDialog != null)
+        {
+            confirmDialog.ShowDialog();
+        }
+    }
+
+    private async Task HandleDeleteResult(bool confirmed)
+    {
+        if (!confirmed)
+        {
+            pendingDeleteId = null;
+            return;
+        }
+
+        if (!pendingDeleteId.HasValue) return;
+
+        ErrorMessage = null;
+        SuccessMessage = null;
+        IsDeleting = true;
+        
+        try
+        {
+            var resp = await AdminService.DeleteProductAsync(pendingDeleteId.Value);
+            if (resp != null && resp.Flag)
+            {
+                SuccessMessage = "Product permanently deleted!";
+                productList = await AdminService.GetProductsAsync();
+            }
+            else
+            {
+                ErrorMessage = resp?.Message ?? "Unknown error occurred";
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            IsDeleting = false;
+            pendingDeleteId = null;
+            StateHasChanged();
+        }
+    }
+}

@@ -1,0 +1,121 @@
+@page "/login"
+@layout AuthLayout
+@using AutoLineClient.Services
+@using AutoLineSharedLibrary.Responses
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+
+<div>
+    <div class="auth-top">
+        <div class="brand">AutoLine</div>
+        <h1>Welcome Back</h1>
+        <p class="muted">Sign in to your AutoLine account</p>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="alert alert-danger" role="alert">
+            <strong>Error:</strong> @ErrorMessage
+        </div>
+    }
+
+    @if (IsLoading)
+    {
+        <div class="text-center">
+            <div class="muted">Loading...</div>
+        </div>
+    }
+    else
+    {
+        <form @onsubmit="HandleLogin">
+            <div class="input-with-icon">
+                <span class="icon">📧</span>
+                <input 
+                    type="email" 
+                    id="email"
+                    placeholder="Email address" 
+                    @bind="Email" 
+                    required 
+                />
+            </div>
+
+            <div class="input-with-icon">
+                <span class="icon">🔐</span>
+                <input 
+                    type="password" 
+                    id="password"
+                    placeholder="Password" 
+                    @bind="Password" 
+                    required 
+                />
+            </div>
+
+            <div class="auth-actions">
+                <button type="submit" class="neon-button full-width">🚗 Sign In</button>
+            </div>
+        </form>
+
+        <div class="muted" style="text-align:center;margin-top:14px">
+            Don't have an account? <a href="/register" @onclick='() => Navigation.NavigateTo("/register")' @onclick:preventDefault="true">Create one here</a>
+        </div>
+    }
+</div>
+
+@code {
+    private string Email = string.Empty;
+    private string Password = string.Empty;
+    private string ErrorMessage = string.Empty;
+    private bool IsLoading = false;
+
+    private async Task HandleLogin()
+    {
+        if (string.IsNullOrWhiteSpace(Email) || string.IsNullOrWhiteSpace(Password))
+        {
+            ErrorMessage = "Please fill in all fields.";
+            return;
+        }
+
+        IsLoading = true;
+        ErrorMessage = string.Empty;
+
+        try
+        {
+            var request = new LoginRequest
+            {
+                Email = Email.Trim(),
+                Password = Password
+            };
+
+            var response = await AuthService.LoginAsync(request);
+
+            if (response.Flag)
+            {
+         
+
+                if (response.User != null && response.User.Role == "Admin")
+                {
+                    Navigation.NavigateTo("/admin/dashboard", replace: true);
+                }
+                else
+                {
+                    Navigation.NavigateTo("/front", replace: true);
+                }
+            }
+            else
+            {
+                ErrorMessage = response.Message ?? "Login failed. Please try again.";
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"An error occurred: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+}
+
+
+@* Styles moved to wwwroot/css/auth.css (auth-card, input-with-icon, neon-button, auth-top) *@

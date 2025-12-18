@@ -1,0 +1,349 @@
+<nav class="premium-navbar app-navbar" role="navigation" aria-label="Main navigation" @onkeydown="HandleKeyDown">
+    <div class="navbar-container" tabindex="0" @onfocusout="HandleGlobalFocusOut">
+
+        <!-- GLASS ACCENT TOP BAR -->
+        <div class="navbar-accent-top"></div>
+
+        <!-- LOGO SECTION -->
+        <a class="navbar-logo" href="/" @onclick='() => NavigateTo("/", "home")' @onclick:preventDefault="true">
+            <div class="logo-wrapper">
+                <img src="/images/AutoLine.png" alt="AutoLine Logo" class="logo-img" />
+            </div>
+        </a>
+
+        <!-- MOBILE TOGGLE -->
+        <button class="navbar-toggle @(IsNavOpen ? "nav-open" : "")"
+                type="button"
+                @onclick="ToggleMobileNav"
+                aria-controls="navbarNav"
+                aria-expanded="@IsNavOpen.ToString().ToLower()"
+                aria-label="Toggle navigation">
+            <span class="toggle-line toggle-line-1"></span>
+            <span class="toggle-line toggle-line-2"></span>
+            <span class="toggle-line toggle-line-3"></span>
+        </button>
+
+        <!-- MAIN NAVIGATION -->
+        <div id="navbarNav" class="@("navbar-collapse " + (IsNavOpen ? "show" : ""))">
+
+                <!-- LEFT SIDE NAV -->
+                <ul class="navbar-menu">
+                    @if (!IsAuthenticated)
+                    {
+                        <!-- When not authenticated show minimal left nav (brand only handled above) -->
+                    }
+                    else if (IsAuthenticated && CurrentUser?.Role == "Admin")
+                    {
+                        <li class="nav-item"><a class="nav-link" @onclick='() => NavigateTo("/admin/dashboard")'>📊 Dashboard</a></li>
+                        <li class="nav-item"><a class="nav-link" @onclick='() => NavigateTo("/admin/orders")'>📬 Orders</a></li>
+                        <li class="nav-item"><a class="nav-link" @onclick='() => NavigateTo("/admin/products")'>📦 Products</a></li>
+                        <li class="nav-item"><a class="nav-link" @onclick='() => NavigateTo("/admin/products/add")'>➕ Add Vehicle</a></li>
+                        <li class="nav-item"><a class="nav-link" @onclick='() => NavigateTo("/admin/users")'>👥 Users</a></li>
+                        <li class="nav-item"><a class="nav-link" @onclick='() => NavigateTo("/admin/categories")'>🏷️ Categories</a></li>
+                    }
+                    else
+                    {
+                        <li class="nav-item"><a class="nav-link @(ActiveLink == "home" ? "active" : "")" href="/" @onclick='() => NavigateTo("/", "home")' @onclick:preventDefault="true">🏠 Home</a></li>
+                        <li class="nav-item"><a class="nav-link @(ActiveLink == "vehicles" ? "active" : "")" href="/front" @onclick='() => NavigateTo("/front", "vehicles")' @onclick:preventDefault="true">🚗 Vehicles</a></li>
+                        <li class="nav-item"><a class="nav-link" @onclick='() => NavigateTo("/myorders")'>📦 My Orders</a></li>
+                    }
+                </ul>
+
+            <!-- RIGHT SIDE USER MENU -->
+            <ul class="navbar-auth">
+
+                @if (IsAuthenticated && CurrentUser != null)
+                {
+                    <!-- ACCOUNT DROPDOWN -->
+                    <li class="nav-item account-dropdown">
+                        <button class="account-btn @(IsAccountDropdownOpen ? "open" : "")"
+                                @onclick="ToggleAccountDropdown"
+                                aria-expanded="@IsAccountDropdownOpen.ToString().ToLower()">
+                            <span class="user-avatar">👤</span>
+                            <span class="user-info">
+                                <span class="user-name">@CurrentUser.Name</span>
+                                <span class="user-role">@CurrentUser.Role</span>
+                            </span>
+
+                            <span class="chevron @(IsAccountDropdownOpen ? "rotated" : "")">
+                                <span class="chevron-symbol">▾</span>
+                            </span>
+                        </button>
+
+                        @if (IsAccountDropdownOpen)
+                        {
+                            <div class="dropdown-backdrop" @onclick="CloseAllDropdowns"></div>
+
+                            <ul class="dropdown-menu premium-dropdown account-menu show"
+                                role="menu"
+                                tabindex="0"
+                                @onclick:stopPropagation
+                                @onfocusout="HandleAccountFocusOut">
+
+                                <li class="dropdown-header">@CurrentUser.Name</li>
+
+                                @if (CurrentUser.Role == "Admin")
+                                {
+                                    <li><button class="dropdown-item" @onclick='() => NavigateTo("/admin/dashboard")'>📊 Dashboard</button></li>
+                                    <li><button class="dropdown-item" @onclick='() => NavigateTo("/admin/orders")'>📬 Orders</button></li>
+                                    <li><button class="dropdown-item" @onclick='() => NavigateTo("/admin/products")'>📦 Products</button></li>
+                                    <li><button class="dropdown-item" @onclick='() => NavigateTo("/admin/products/add")'>➕ Add Vehicle</button></li>
+                                    <li><button class="dropdown-item" @onclick='() => NavigateTo("/admin/users")'>👥 Users</button></li>
+                                    <li><button class="dropdown-item" @onclick='() => NavigateTo("/admin/categories")'>🏷️ Categories</button></li>
+                                }
+                                else
+                                {
+                                    <li><button class="dropdown-item" @onclick='() => NavigateTo("/user/profile")'>👤 Profile</button></li>
+                                    <li><button class="dropdown-item" @onclick='() => NavigateTo("/myorders")'>📦 My Orders</button></li>
+                                }
+
+                                <li class="dropdown-divider premium-divider"></li>
+
+                                <li>
+                                    <button class="dropdown-item logout-item"
+                                            @onclick="HandleLogout"
+                                            disabled="@IsLoggingOut">
+                                        @(IsLoggingOut ? "Logging out..." : "🔓 Logout")
+                                    </button>
+                                </li>
+                            </ul>
+                        }
+                    </li>
+                }
+                else
+                {
+                    <!-- SIGN IN -->
+                    <li class="nav-item">
+                        <a class="auth-btn signin-btn"
+                           href="/login"
+                           @onclick='() => NavigateTo("/login")'
+                           @onclick:preventDefault="true">
+                            Sign In
+                        </a>
+                    </li>
+
+                    <!-- REGISTER -->
+                    <li class="nav-item">
+                        <a class="auth-btn register-btn"
+                           href="/register"
+                           @onclick='() => NavigateTo("/register")'
+                           @onclick:preventDefault="true">
+                            Register
+                        </a>
+                    </li>
+                }
+            </ul>
+        </div>
+
+        <!-- GLASS ACCENT BOTTOM BAR -->
+        <div class="navbar-accent-bottom"></div>
+    </div>
+</nav>
+
+
+
+@using AutoLineClient.Services
+@using AutoLineSharedLibrary.Responses
+@using Microsoft.AspNetCore.Components.Authorization
+ 
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@using Microsoft.AspNetCore.Components.Web
+
+@implements IAsyncDisposable
+
+@code {
+    private bool IsVehiclesDropdownOpen = false;
+
+    private void ToggleVehiclesDropdown()
+    {
+        IsVehiclesDropdownOpen = !IsVehiclesDropdownOpen;
+    }
+
+    private void CloseDropdown()
+    {
+        IsVehiclesDropdownOpen = false;
+    }
+
+    private void HandleGlobalFocusOut()
+    {
+        IsVehiclesDropdownOpen = false;
+    }
+    // ===== STATE FIELDS =====
+    private UserDTO? CurrentUser;
+    private bool IsAuthenticated;
+    private string ActiveLink { get; set; } = "home";
+    private IDisposable? _authStateSubscription;
+    
+
+    private bool IsNavOpen;              
+    private bool IsAdminDropdownOpen;    
+    private bool IsAccountDropdownOpen;  
+    private bool IsLoggingOut;            
+
+    protected override async Task OnInitializedAsync()
+    {
+        await UpdateAuthState();
+        
+      
+        if (AuthenticationStateProvider is ClientAuthStateProvider provider)
+        {
+            _authStateSubscription = provider.NotifyAuthStateChanges(async () => 
+            {
+                await UpdateAuthState();
+                
+               
+                CloseAllDropdowns();
+                
+                StateHasChanged();
+            });
+        }
+
+      
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+     
+        CloseAllDropdowns();
+        InvokeAsync(StateHasChanged);
+    }
+
+
+    private async Task UpdateAuthState()
+    {
+        try
+        {
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            var userPrincipal = authState.User;
+            IsAuthenticated = userPrincipal?.Identity?.IsAuthenticated ?? false;
+            
+            if (IsAuthenticated && userPrincipal != null)
+            {
+                var idClaim = userPrincipal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                int.TryParse(idClaim, out var parsedId);
+                CurrentUser = new UserDTO
+                {
+                    Id = parsedId,
+                    Name = userPrincipal.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value,
+                    Email = userPrincipal.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value,
+                    Role = userPrincipal.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value
+                };
+            }
+            else
+            {
+                CurrentUser = null;
+                IsAuthenticated = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[NavigationBar] Error updating auth state: {ex.Message}");
+        }
+    }
+
+    private void ToggleMobileNav()
+    {
+        IsNavOpen = !IsNavOpen;
+        System.Diagnostics.Debug.WriteLine($"[NavigationBar] Mobile nav toggled: {(IsNavOpen ? "OPEN" : "CLOSED")}");
+    }
+
+  
+    private void ToggleAdminDropdown()
+    {
+        IsAdminDropdownOpen = !IsAdminDropdownOpen;
+        IsAccountDropdownOpen = false;
+        System.Diagnostics.Debug.WriteLine($"[NavigationBar] Admin dropdown toggled: {(IsAdminDropdownOpen ? "OPEN" : "CLOSED")}");
+    }
+    private void ToggleAccountDropdown()
+    {
+        IsAccountDropdownOpen = !IsAccountDropdownOpen;
+        IsAdminDropdownOpen = false;  // Close other dropdowns
+        System.Diagnostics.Debug.WriteLine($"[NavigationBar] Account dropdown toggled: {(IsAccountDropdownOpen ? "OPEN" : "CLOSED")}");
+    }
+    private void CloseAllDropdowns()
+    {
+        IsNavOpen = false;
+        IsAdminDropdownOpen = false;
+        IsAccountDropdownOpen = false;
+        System.Diagnostics.Debug.WriteLine("[NavigationBar] All dropdowns closed");
+        StateHasChanged();
+    }
+    
+
+    private void HandleFocusOut(FocusEventArgs e)
+    {
+        CloseAllDropdowns();
+        StateHasChanged();
+    }
+
+    private void HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e?.Key == "Escape")
+        {
+            CloseAllDropdowns();
+            StateHasChanged();
+        }
+    }
+
+    private void HandleAccountFocusOut(FocusEventArgs e)
+    {
+
+        CloseAllDropdowns();
+        StateHasChanged();
+    }
+
+ 
+
+    private void NavigateTo(string uri, string? active = null, bool forceLoad = false)
+    {
+        if (!string.IsNullOrWhiteSpace(active))
+        {
+            ActiveLink = active;
+        }
+
+        CloseAllDropdowns();
+        Navigation.NavigateTo(uri, forceLoad);
+    }
+
+
+    private async Task HandleLogout()
+    {
+        if (IsLoggingOut) return; 
+
+        try
+        {
+            IsLoggingOut = true;
+            System.Diagnostics.Debug.WriteLine($"[NavigationBar] Starting logout...");
+  
+            await AuthService.LogoutAsync();
+            
+
+            Navigation.NavigateTo("/login", forceLoad: false);
+            System.Diagnostics.Debug.WriteLine("[NavigationBar] Logout completed and redirected to /login");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[NavigationBar] Logout error: {ex.Message}");
+            IsLoggingOut = false;
+            StateHasChanged();
+        }
+    }
+
+
+
+    ValueTask IAsyncDisposable.DisposeAsync()
+    {
+        _authStateSubscription?.Dispose();
+        try
+        {
+            Navigation.LocationChanged -= OnLocationChanged;
+        }
+        catch {}
+
+        System.Diagnostics.Debug.WriteLine("[NavigationBar] Component disposed, subscription cleaned up");
+        return ValueTask.CompletedTask;
+    }
+}

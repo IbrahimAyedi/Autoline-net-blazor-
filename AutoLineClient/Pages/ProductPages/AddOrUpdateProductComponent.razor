@@ -1,0 +1,387 @@
+﻿@page "/admin/products/add"
+@page "/admin/products/edit/{Id:int}"
+@using AutoLineClient.Services
+@using Microsoft.AspNetCore.Components.Forms
+@using AutoLineSharedLibrary.Models
+@using AutoLineSharedLibrary.Responses
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@attribute [Authorize(Roles = "Admin")]
+@inject IAdminService AdminService
+@inject ICategoryService CategoryService
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+@inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider AuthenticationStateProvider
+
+<div class="add-product-container">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-8 col-xl-7">
+
+                <div class="page-header mb-4">
+                    <h2 class="page-title">Add New Product</h2>
+                    <p class="page-subtitle">Fill in the details to add a new vehicle to the catalog</p>
+                </div>
+
+                <EditForm Model="@MyProduct" OnValidSubmit="HandleSaveProduct">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="alert alert-danger" />
+
+                        <div class="card product-form-card">
+                        <div class="card-header product-form-header">
+                            <span class="icon">🚗</span> Product Information
+                        </div>
+
+                    <div class="card-body product-form-body">
+
+                        <!-- Name -->
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">
+                                <span class="icon">🏷️</span> Model Name <span class="text-danger">*</span>
+                            </label>
+                            <InputText class="form-control form-control-lg" @bind-Value="MyProduct.Name" placeholder="Enter model name" />
+                        </div>
+
+                        <div class="row">
+                            <!-- Brand -->
+                            <div class="col-md-6 mb-4">
+                                <label class="form-label fw-semibold">
+                                    <span class="icon">🏭</span> Brand <span class="text-danger">*</span>
+                                </label>
+                                <InputText class="form-control form-control-lg" @bind-Value="MyProduct.Brand" placeholder="Enter brand name" />
+                            </div>
+
+                            <!-- Year -->
+                            <div class="col-md-6 mb-4">
+                                <label class="form-label fw-semibold">
+                                    <span class="icon">🗓️</span> Year <span class="text-danger">*</span>
+                                </label>
+                                <InputNumber class="form-control form-control-lg" @bind-Value="MyProduct.Year" placeholder="e.g. 2023" />
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <!-- Condition -->
+                            <div class="col-md-6 mb-4">
+                                <label class="form-label fw-semibold">
+                                    <span class="icon">✅</span> Condition <span class="text-danger">*</span>
+                                </label>
+                                <InputSelect class="form-control form-control-lg" @bind-Value="MyProduct.Condition">
+                                    <option value="">-- Select Condition --</option>
+                                    <option value="Neuve">Neuve</option>
+                                    <option value="Occasion">Occasion</option>
+                                </InputSelect>
+                            </div>
+
+                            <!-- Mileage -->
+                            <div class="col-md-6 mb-4">
+                                <label class="form-label fw-semibold">
+                                    <span class="icon">📈</span> Mileage (km) <span class="text-danger">*</span>
+                                </label>
+                                <InputNumber class="form-control form-control-lg" @bind-Value="MyProduct.Mileage" placeholder="e.g. 50000" />
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <!-- Fuel -->
+                            <div class="col-md-6 mb-4">
+                                <label class="form-label fw-semibold">
+                                    <span class="icon">⛽</span> Fuel Type <span class="text-danger">*</span>
+                                </label>
+                                <InputSelect class="form-control form-control-lg" @bind-Value="MyProduct.FuelType">
+                                    <option value="">-- Select Fuel Type --</option>
+                                    <option value="Essence">Essence</option>
+                                    <option value="Diesel">Diesel</option>
+                                    <option value="Hybrid">Hybrid</option>
+                                </InputSelect>
+                            </div>
+
+                            <!-- Transmission -->
+                            <div class="col-md-6 mb-4">
+                                <label class="form-label fw-semibold">
+                                    <span class="icon">⚙️</span> Transmission <span class="text-danger">*</span>
+                                </label>
+                                <InputSelect class="form-control form-control-lg" @bind-Value="MyProduct.Transmission">
+                                    <option value="">-- Select Transmission --</option>
+                                    <option value="Manuelle">Manuelle</option>
+                                    <option value="Automatique">Automatique</option>
+                                </InputSelect>
+                            </div>
+                        </div>
+
+                        <!-- Category -->
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">
+                                <span class="icon">📁</span> Category <span class="text-danger">*</span>
+                            </label>
+                            <InputSelect class="form-control form-control-lg" @bind-Value="MyProduct.CategoryId">
+                                <option value="0">-- Select Category --</option>
+                                @foreach (var cat in Categories)
+                                {
+                                    <option value="@cat.Id">@cat.Name</option>
+                                }
+                            </InputSelect>
+                            @if (Categories == null || !Categories.Any())
+                            {
+                                <div class="alert alert-warning mt-2 mb-0">
+                                    <span class="icon">⚠️</span>
+                                    No categories available. Please create a category first.
+                                </div>
+                            }
+                            <!-- Inline create category -->
+                            <div class="input-group mt-2">
+                                <input class="form-control" placeholder="Add new category (e.g. Berline, SUV)" @bind="NewCategoryName" />
+                                <button class="btn btn-outline-secondary" type="button" @onclick="AddCategoryAsync">Add</button>
+                            </div>
+                            @if (!string.IsNullOrEmpty(CategoryMessage))
+                            {
+                                <div class="mt-2">
+                                    <div class="alert @((CategoryMessageIsError) ? "alert-danger" : "alert-success") mb-0">@CategoryMessage</div>
+                                </div>
+                            }
+                        </div>
+
+                        <!-- Price -->
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">
+                                <span class="icon">💸</span> Price (DT) <span class="text-danger">*</span>
+                            </label>
+                            <InputNumber class="form-control form-control-lg" @bind-Value="MyProduct.Price" placeholder="Enter price in DT" />
+                        </div>
+
+                        <!-- Quantity -->
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">
+                                <span class="icon">📦</span> Quantity in Stock <span class="text-danger">*</span>
+                            </label>
+                            <InputNumber class="form-control form-control-lg" @bind-Value="MyProduct.Quantity" placeholder="e.g. 5" />
+                            @if (MyProduct.Quantity < 0)
+                            {
+                                <div class="text-danger mt-2">Quantity cannot be negative.</div>
+                            }
+                        </div>
+
+                        <!-- Description -->
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">
+                                <span class="icon">📝</span> Description <span class="text-danger">*</span>
+                            </label>
+                            <InputTextArea class="form-control" rows="4" @bind-Value="MyProduct.Description" placeholder="Enter detailed description of the vehicle..." />
+                        </div>
+
+                        <!-- Upload PNG -->
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">
+                                <span class="icon">🖼️</span> Product Image (PNG only) <span class="text-danger">*</span>
+                            </label>
+                            <div class="image-upload-container">
+                                <InputFile OnChange="UploadImage" class="form-control form-control-lg" accept=".png" />
+                                @if (!string.IsNullOrEmpty(ImageUploadMessage))
+                                {
+                                        <div class="alert alert-danger mt-2 mb-0">
+                                        <span class="icon">❗</span>
+                                        <strong>Error:</strong> @ImageUploadMessage
+                                    </div>
+                                }
+                            </div>
+                        </div>
+
+                        <!-- Preview -->
+                        @if (!string.IsNullOrEmpty(TempBase64Image))
+                        {
+                            <div class="mb-4">
+                                <label class="form-label fw-semibold">Image Preview</label>
+                                <div class="image-preview-container">
+                                    <img src="@TempBase64Image" class="image-preview" alt="Product preview" />
+                                </div>
+                            </div>
+                        }
+
+                    </div>
+
+                    <div class="card-footer product-form-footer">
+
+                        @if (!ShowBusyButton)
+                        {
+                            <button type="submit" class="btn btn-primary btn-lg px-5" disabled="@(Categories == null || !Categories.Any())">
+                                <span class="icon me-2">💾</span> Save Product
+                            </button>
+                        }
+
+                        <BusyButtonComponent ShowBusyButton="ShowBusyButton" />
+
+                    </div>
+
+                </div>
+
+                </EditForm>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int? Id { get; set; }
+
+    Product MyProduct = new();
+    bool ShowBusyButton = false;
+    List<Category> Categories = new();
+
+    string? TempBase64Image;
+    string? ImageUploadMessage;
+    string? NewCategoryName;
+    string? CategoryMessage;
+    bool CategoryMessageIsError = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var userPrincipal = authState.User;
+        if (userPrincipal == null || userPrincipal.Identity == null || !userPrincipal.Identity.IsAuthenticated || !userPrincipal.IsInRole("Admin"))
+        {
+            Navigation.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
+        // Ensure we fetch the latest categories from the API before rendering
+        try
+        {
+            await CategoryService.RefreshCategories();
+            Categories = await CategoryService.GetAllCategories();
+        }
+        catch
+        {
+            Categories = new();
+        }
+
+        // If an Id is provided, we are editing an existing product
+        if (Id.HasValue && Id.Value > 0)
+        {
+            var existing = await AdminService.GetProductByIdAsync(Id.Value);
+            if (existing != null)
+            {
+                MyProduct = existing;
+                TempBase64Image = MyProduct.ImageUrl; // show existing image
+            }
+        }
+    }
+
+    async Task AddCategoryAsync()
+    {
+        if (string.IsNullOrWhiteSpace(NewCategoryName))
+        {
+            CategoryMessageIsError = true;
+            CategoryMessage = "Category name cannot be empty.";
+            return;
+        }
+
+        var newCat = new Category { Name = NewCategoryName.Trim() };
+        try
+        {
+            var resp = await CategoryService.AddCategory(newCat);
+            if (resp is not null && resp.Flag)
+            {
+         
+                await CategoryService.RefreshCategories();
+                Categories = await CategoryService.GetAllCategories();
+
+                var matched = Categories.FirstOrDefault(c => string.Equals(c.Name, NewCategoryName.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (matched != null)
+                {
+                    MyProduct.CategoryId = matched.Id;
+                }
+
+                CategoryMessageIsError = false;
+                CategoryMessage = "Category added successfully.";
+                NewCategoryName = string.Empty;
+            }
+            else
+            {
+                CategoryMessageIsError = true;
+                CategoryMessage = resp?.Message ?? "Failed to add category.";
+            }
+        }
+        catch (Exception ex)
+        {
+            CategoryMessageIsError = true;
+            CategoryMessage = $"Server error: {ex.Message}";
+        }
+    }
+
+
+    async Task UploadImage(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+
+        // Accept PNG only
+        if (!file.Name.ToLower().EndsWith(".png"))
+        {
+            ImageUploadMessage = "Please upload a valid PNG image.";
+            TempBase64Image = null;
+            return;
+        }
+
+        var resized = await file.RequestImageFileAsync("image/png", 300, 300);
+
+        var buffer = new byte[resized.Size];
+        await resized.OpenReadStream().ReadAsync(buffer);
+
+        TempBase64Image = $"data:image/png;base64,{Convert.ToBase64String(buffer)}";
+        MyProduct.ImageUrl = TempBase64Image; 
+
+        ImageUploadMessage = "";
+    }
+
+
+    async Task HandleSaveProduct()
+    {
+        ShowBusyButton = true;
+        ImageUploadMessage = "";
+
+    
+        if (MyProduct.CategoryId == 0)
+        {
+            ImageUploadMessage = "Please select a category before saving.";
+            ShowBusyButton = false;
+            return;
+        }
+
+  
+        if (string.IsNullOrEmpty(TempBase64Image) || string.IsNullOrEmpty(MyProduct.ImageUrl))
+        {
+            ImageUploadMessage = "Please upload a PNG image before saving.";
+            ShowBusyButton = false;
+            return;
+        }
+
+ 
+
+   
+        ServiceResponse? response;
+        if (Id.HasValue && Id.Value > 0)
+        {
+            response = await AdminService.UpdateProductAsync(Id.Value, MyProduct);
+        }
+        else
+        {
+            response = await AdminService.CreateProductAsync(MyProduct);
+        }
+
+        if (response != null && response.Flag)
+        {
+            MyProduct = new();
+            TempBase64Image = null;
+            ImageUploadMessage = null;
+            Navigation.NavigateTo("/admin/products");
+        }
+        else
+        {
+            ImageUploadMessage = response?.Message ?? "Failed to save product.";
+        }
+
+        ShowBusyButton = false;
+    }
+
+}

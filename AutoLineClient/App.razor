@@ -1,0 +1,82 @@
+﻿@using AutoLineClient.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<CascadingAuthenticationState>
+    <Router AppAssembly="@typeof(App).Assembly" OnNavigateAsync="HandleNavigation">
+        <Found Context="routeData">
+            <RouteView RouteData="@routeData" DefaultLayout="@typeof(AutoLineClient.Layout.MainLayout)" />
+            <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+        </Found>
+
+    <NotFound>
+        <PageTitle>Not found</PageTitle>
+        <LayoutView Layout="@typeof(AutoLineClient.Layout.MainLayout)">
+            <p role="alert">Sorry, there's nothing at this address.</p>
+        </LayoutView>
+    </NotFound>
+    </Router>
+</CascadingAuthenticationState>
+
+@code {
+    private readonly string[] PublicPaths = new[] { "login", "register", "index.html" };
+
+    private async Task HandleNavigation(Microsoft.AspNetCore.Components.Routing.NavigationContext args)
+    {
+        try
+        {
+            // Normalize path
+            var targetPath = args.Path?.Trim('/') ?? string.Empty;
+
+            // Allow public resources
+            if (PublicPaths.Contains(targetPath, StringComparer.OrdinalIgnoreCase))
+                return;
+
+            // Use AuthenticationStateProvider to evaluate authentication
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            var userPrincipal = authState.User;
+            var isAuthenticated = userPrincipal?.Identity?.IsAuthenticated ?? false;
+
+            if (!isAuthenticated)
+            {
+                if (!string.Equals(targetPath, "login", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(targetPath, "register", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Not authenticated, redirect to login
+                    Navigation.NavigateTo("/login", forceLoad: true);
+                }
+                return;
+            }
+
+            // If authenticated, get role from claims
+            var role = userPrincipal?.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? string.Empty;
+
+            // Protect admin routes
+            if (targetPath.StartsWith("admin", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Non-admin trying to access admin area -> redirect to /front
+                    Navigation.NavigateTo("/front", forceLoad: true);
+                }
+                return;
+            }
+
+            // Protect user routes (front/user) - prevent admins from accessing user-only pages
+            if (targetPath.StartsWith("user", StringComparison.OrdinalIgnoreCase) ||
+                targetPath.StartsWith("front", StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Admin trying to access user area -> redirect to admin dashboard
+                    Navigation.NavigateTo("/admin/dashboard", forceLoad: true);
+                }
+                return;
+            }
+        }
+        catch
+        {}
+    }
+}

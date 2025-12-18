@@ -1,0 +1,31 @@
+:root{
+  --bg:#0b0b0b;
+  --panel:#111111;
+  --accent:#ff7a18;
+  --muted:#666;
+  --card-border:rgba(255,122,24,0.08);
+}
+
+body{background:var(--bg);color:#eee;font-family:Segoe UI,Roboto,Arial,sans-serif}
+
+.card-black{background:var(--panel);border:1px solid var(--card-border);color:#eee}
+
+.btn-orange{background:var(--accent);color:#111;border:none}
+.btn-orange:hover{filter:brightness(0.95)}
+
+.table-dark{background:transparent}
+.table-dark th,.table-dark td{border-top:1px solid rgba(255,255,255,0.04)}
+
+.badge{padding:.25rem .5rem;border-radius:.375rem}
+.badge-pending{background:#6c6c00;color:#fff}
+.badge-paid{background:#0a8f3a;color:#fff}
+.badge-failed{background:#b71c1c;color:#fff}
+.badge-refunded{background:#1565c0;color:#fff}
+
+.container{max-width:1100px;margin:0 auto;padding:1rem}
+
+.form-select{background:#0f0f0f;color:#fff;border:1px solid rgba(255,255,255,0.04)}
+
+@media (max-width:768px){
+  .table-responsive{overflow-x:auto}
+}

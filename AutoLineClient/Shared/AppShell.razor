@@ -1,0 +1,17 @@
+@inherits LayoutComponentBase
+
+<div class="page">
+    <main>
+        <NavigationBar />
+        <div class="nav-height-helper" aria-hidden="true"></div>
+        <div class="app-container">
+            <article class="content px-4">
+                @Body
+            </article>
+        </div>
+    </main>
+</div>
+
+@code {
+    // AppShell: retained for compatibility if needed. Prefer using Layout/MainLayout.
+}

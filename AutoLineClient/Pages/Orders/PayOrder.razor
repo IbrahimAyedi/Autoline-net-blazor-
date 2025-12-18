@@ -1,0 +1,140 @@
+@page "/pay/{OrderId:int}"
+@using AutoLineSharedLibrary.Responses
+@using AutoLineSharedLibrary.Models
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@inject PaymentApiService PaymentService
+@inject IOrderService OrderService
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthStateProvider
+
+<link href="css/payment.css" rel="stylesheet" />
+
+<div class="payment-page container mt-4">
+    @if (isLoading)
+    {
+        <div class="card card-black p-4">Chargement...</div>
+    }
+    else if (!string.IsNullOrEmpty(error))
+    {
+        <div class="alert alert-danger">@error</div>
+    }
+    else if (order == null)
+    {
+        <div class="alert alert-warning">Commande introuvable.</div>
+    }
+    else
+    {
+        <div class="card card-black p-4 pay-card">
+            <h4>Payer la commande #@OrderId</h4>
+            <div class="mb-2"><strong>Montant:</strong> @order.ProductPrice.ToString("N0") DT</div>
+            <div class="mb-3"><strong>Statut de la commande:</strong> <span class="badge bg-secondary">@order.Status</span></div>
+
+            @if (order.Status != "Confirmed")
+            {
+                <div class="alert alert-info">Waiting for admin confirmation</div>
+            }
+            else if (existingPayment != null)
+            {
+                <div class="mb-3">
+                    <strong>Payment status:</strong>
+                    <span class="badge @GetStatusClass(existingPayment.PaymentStatus)">@existingPayment.PaymentStatus</span>
+                </div>
+                <div class="alert alert-secondary">Order already paid or payment in progress.</div>
+            }
+            else
+            {
+                <div class="mb-3">
+                    <label class="form-label">Méthode de paiement</label>
+                    <select class="form-select" @bind="model.PaymentMethod" disabled="@isSubmitting">
+                        <option value="Card">Carte</option>
+                        <option value="Cash">Espèces</option>
+                        <option value="BankTransfer">Virement</option>
+                    </select>
+                </div>
+
+                <button class="btn btn-orange" @onclick="Submit" disabled="@isSubmitting">@((isSubmitting) ? "Processing..." : "Pay Now")</button>
+                @if (!string.IsNullOrEmpty(success))
+                {
+                    <div class="mt-3 alert alert-success">Payment created successfully</div>
+                }
+                @if (!string.IsNullOrEmpty(error))
+                {
+                    <div class="mt-3 alert alert-danger">@error</div>
+                }
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int OrderId { get; set; }
+
+    private OrderDto? order;
+    private CreatePaymentDto model = new CreatePaymentDto();
+    private PaymentResponseDto? existingPayment;
+    private bool isLoading = true;
+    private bool isSubmitting = false;
+    private string? error;
+    private string? success;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+        if (auth.User?.Identity?.IsAuthenticated != true)
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        await LoadOrder();
+    }
+
+    private async Task LoadOrder()
+    {
+        isLoading = true; error = null; success = null;
+        order = await OrderService.GetOrderById(OrderId);
+        if (order != null)
+        {
+            model.OrderId = OrderId;
+            model.Amount = order.ProductPrice;
+            model.PaymentMethod = PaymentMethod.Card;
+            // check if a payment already exists for this order
+            try
+            {
+                var myPayments = await PaymentService.GetMyPayments();
+                existingPayment = myPayments.FirstOrDefault(p => p.OrderId == OrderId);
+            }
+            catch { existingPayment = null; }
+        }
+        else error = "Impossible de charger la commande.";
+        isLoading = false;
+    }
+
+    private async Task Submit()
+    {
+        error = null; success = null; isSubmitting = true;
+        try
+        {
+            if (order == null) { error = "Commande manquante"; return; }
+            if (order.Status != "Confirmed") { error = "La commande doit être confirmée"; return; }
+            if (existingPayment != null) { error = "Order already has a payment"; return; }
+
+            var res = await PaymentService.CreatePayment(model);
+            if (res == null) { error = "Erreur lors de la création du paiement"; }
+            else { success = "Paiement créé avec succès."; }
+        }
+        catch (Exception ex) { error = ex.Message; }
+        finally { isSubmitting = false; }
+    }
+
+    private string GetStatusClass(string status) => status switch
+    {
+        "Pending" => "badge-pending",
+        "Paid" => "badge-paid",
+        "Failed" => "badge-failed",
+        "Refunded" => "badge-refunded",
+        _ => "badge-secondary"
+    };
+}

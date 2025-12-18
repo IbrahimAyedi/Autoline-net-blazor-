@@ -1,0 +1,76 @@
+@page "/user/profile"
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using AutoLineClient.Services
+@using AutoLineSharedLibrary.Responses
+
+@attribute [Authorize]
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+@inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider AuthenticationStateProvider
+
+<div class="user-page">
+    <div class="container mt-4">
+        <h2 class="mb-4">User Profile</h2>
+
+        @if (CurrentUser != null)
+        {
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Account Information</h5>
+                    <table class="table">
+                        <tr>
+                            <td><strong>Name:</strong></td>
+                            <td>@CurrentUser.Name</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Email:</strong></td>
+                            <td>@CurrentUser.Email</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Phone:</strong></td>
+                            <td>@CurrentUser.PhoneNumber</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Role:</strong></td>
+                            <td>@CurrentUser.Role</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private UserDTO? CurrentUser;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var userPrincipal = authState.User;
+
+        if (userPrincipal == null || userPrincipal.Identity == null || !userPrincipal.Identity.IsAuthenticated)
+        {
+            Navigation.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
+        if (userPrincipal.IsInRole("Admin"))
+        {
+            Navigation.NavigateTo("/admin/dashboard", replace: true);
+            return;
+        }
+
+        // Build a lightweight CurrentUser from claims so UI can render name/email/role
+        var idClaim = userPrincipal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        int.TryParse(idClaim, out var parsedId);
+        CurrentUser = new UserDTO
+        {
+            Id = parsedId,
+            Name = userPrincipal.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value,
+            Email = userPrincipal.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value,
+            Role = userPrincipal.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value
+        };
+    }
+}

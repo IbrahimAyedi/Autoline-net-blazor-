@@ -1,0 +1,124 @@
+@page "/admin"
+@page "/admin/dashboard"
+@using AutoLineClient.Services
+@using AutoLineSharedLibrary.Responses
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@attribute [Authorize(Roles = "Admin")]
+@inject IAdminService AdminService
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<div class="admin-page">
+    <h2 class="admin-title">Admin Dashboard</h2>
+
+    @if (IsLoading)
+    {
+        <div class="loading">Loading...</div>
+    }
+    else if (Stats != null)
+    {
+        <div class="stats-grid">
+            <div class="stat-card card-users">
+                <div class="stat-value">@Stats.TotalUsers</div>
+                <div class="stat-label">Total Users</div>
+            </div>
+            <div class="stat-card card-new-users">
+                <div class="stat-value">@Stats.NewUsersThisWeek</div>
+                <div class="stat-label">New Users (7d)</div>
+            </div>
+            <div class="stat-card card-products">
+                <div class="stat-value">@Stats.TotalProducts</div>
+                <div class="stat-label">Total Products</div>
+            </div>
+            <div class="stat-card card-categories">
+                <div class="stat-value">@Stats.TotalCategories</div>
+                <div class="stat-label">Total Categories</div>
+            </div>
+            <div class="stat-card card-orders">
+                <div class="stat-value">@Stats.TotalOrders</div>
+                <div class="stat-label">Total Orders</div>
+            </div>
+            <div class="stat-card card-orders">
+                <div class="stat-value">@Stats.NewOrdersThisWeek</div>
+                <div class="stat-label">New Orders (7d)</div>
+            </div>
+        </div>
+
+        <div class="mt-4">
+            <h4>Pending Orders</h4>
+            @if (Stats.PendingOrders == null || !Stats.PendingOrders.Any())
+            {
+                <div class="alert alert-info">No pending orders.</div>
+            }
+            else
+            {
+                <table class="table table-striped">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>ID</th>
+                            <th>Customer</th>
+                            <th>Phone</th>
+                            <th>Product</th>
+                            <th>Date</th>
+                            <th>Status</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var order in Stats.PendingOrders)
+                        {
+                            <tr>
+                                <td>@order.Id</td>
+                                <td>@order.CustomerName</td>
+                                <td>@order.CustomerPhone</td>
+                                <td>@order.ProductName</td>
+                                <td>@order.DateCreated.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td><span class=@($"badge {GetStatusClass(order.Status)}")>@order.Status</span></td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary" @onclick="() => NavigateToOrder(order.Id)">
+                                        <i class="bi bi-eye"></i> View
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="text-danger">Failed to load stats.</div>
+    }
+
+</div>
+
+@code {
+    private AdminStatsDto? Stats;
+    private bool IsLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var userPrincipal = authState.User;
+        if (userPrincipal == null || userPrincipal.Identity == null || !userPrincipal.Identity.IsAuthenticated || !userPrincipal.IsInRole("Admin"))
+        {
+            Navigation.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
+        Stats = await AdminService.GetStatsAsync();
+        IsLoading = false;
+    }
+
+    private void NavigateToOrder(int id) => Navigation.NavigateTo($"/admin/orders/{id}");
+
+    private static string GetStatusClass(string status) => status switch
+    {
+        "Confirmed" => "bg-success",
+        "Rejected" => "bg-danger",
+        _ => "bg-warning text-dark"
+    };
+}

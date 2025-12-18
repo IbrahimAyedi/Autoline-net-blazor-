@@ -1,0 +1,142 @@
+@page "/register"
+@layout AuthLayout
+@using AutoLineClient.Services
+@using AutoLineSharedLibrary.Responses
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+
+<div>
+    <div class="auth-top">
+        <div class="brand">AutoLine</div>
+        <h1>Join AutoLine</h1>
+        <p class="muted">Create your account to get started</p>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="alert alert-danger" role="alert">
+            <strong>Error:</strong> @ErrorMessage
+        </div>
+    }
+
+    @if (IsLoading)
+    {
+        <div class="text-center muted">Loading...</div>
+    }
+    else
+    {
+        <form @onsubmit="HandleRegister">
+            <div class="input-with-icon">
+                <span class="icon">👤</span>
+                <input type="text" placeholder="Full name" @bind="Name" required />
+            </div>
+
+            <div class="input-with-icon">
+                <span class="icon">📧</span>
+                <input type="email" placeholder="Email address" @bind="Email" required />
+            </div>
+
+            <div class="input-with-icon">
+                <span class="icon">📱</span>
+                <input type="tel" placeholder="Phone (optional)" @bind="Phone" />
+            </div>
+
+            <div class="input-with-icon">
+                <span class="icon">🔐</span>
+                <input type="password" placeholder="Password" @bind="Password" required />
+            </div>
+
+            <div class="input-with-icon">
+                <span class="icon">🔐</span>
+                <input type="password" placeholder="Confirm password" @bind="ConfirmPassword" required />
+            </div>
+
+            <div class="auth-actions">
+                <button type="submit" class="neon-button full-width">🚗 Create Account</button>
+            </div>
+        </form>
+
+        <div class="muted" style="text-align:center;margin-top:14px">
+            Already have an account? <a href="/login" @onclick='() => Navigation.NavigateTo("/login")' @onclick:preventDefault="true">Sign in here</a>
+        </div>
+    }
+</div>
+
+@code {
+    private string Name = string.Empty;
+    private string Email = string.Empty;
+    private string Phone = string.Empty;
+    private string Password = string.Empty;
+    private string ConfirmPassword = string.Empty;
+    private string ErrorMessage = string.Empty;
+    private bool IsLoading = false;
+
+    private async Task HandleRegister()
+    {
+        // Validation
+        if (string.IsNullOrWhiteSpace(Name) || 
+            string.IsNullOrWhiteSpace(Email) || 
+            string.IsNullOrWhiteSpace(Password) ||
+            string.IsNullOrWhiteSpace(ConfirmPassword))
+        {
+            ErrorMessage = "Please fill in all required fields.";
+            return;
+        }
+
+        if (Name.Length < 2)
+        {
+            ErrorMessage = "Name must be at least 2 characters long.";
+            return;
+        }
+
+        if (Password.Length < 6)
+        {
+            ErrorMessage = "Password must be at least 6 characters long.";
+            return;
+        }
+
+        if (Password != ConfirmPassword)
+        {
+            ErrorMessage = "Passwords do not match.";
+            return;
+        }
+
+        IsLoading = true;
+        ErrorMessage = string.Empty;
+
+        try
+        {
+            var request = new RegisterRequest
+            {
+                Name = Name.Trim(),
+                Email = Email.Trim(),
+                Password = Password,
+                PhoneNumber = Phone?.Trim() ?? string.Empty
+            };
+
+            var response = await AuthService.RegisterAsync(request);
+
+            if (response.Flag)
+            {
+                // Clear form
+                Name = Email = Phone = Password = ConfirmPassword = string.Empty;
+                // Redirect to login
+                Navigation.NavigateTo("/login");
+            }
+            else
+            {
+                ErrorMessage = response.Message ?? "Registration failed. Please try again.";
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"An error occurred: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+}
+
+@* Styles moved to wwwroot/css/theme.css (auth-card, input-with-icon, neon-button, auth-top) *@

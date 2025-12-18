@@ -1,0 +1,73 @@
+@if (Show)
+{
+    <div class="modal-backdrop fade show" style="z-index: 1040;" @onclick="HandleBackdropClick"></div>
+    <div class="modal fade show" style="display: block; z-index: 1050;" tabindex="-1" role="dialog">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@Title</h5>
+                    <button type="button" class="btn-close" @onclick="Cancel" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p>@Message</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="Cancel">Cancel</button>
+                    <button type="button" class="btn btn-danger" @onclick="Confirm">@ConfirmText</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Show { get; set; }
+    [Parameter] public string Title { get; set; } = "Confirm";
+    [Parameter] public string Message { get; set; } = string.Empty;
+    [Parameter] public string ConfirmText { get; set; } = "Confirm";
+    [Parameter] public EventCallback<bool> OnResult { get; set; }
+
+    private void Confirm()
+    {
+        Show = false;
+        OnResult.InvokeAsync(true);
+    }
+
+    private void Cancel()
+    {
+        Show = false;
+        OnResult.InvokeAsync(false);
+    }
+
+    private void HandleBackdropClick()
+    {
+        Cancel();
+    }
+
+    public void ShowDialog()
+    {
+        Show = true;
+        StateHasChanged();
+    }
+
+    public void HideDialog()
+    {
+        Show = false;
+        StateHasChanged();
+    }
+}
+
+<style>
+    .modal-backdrop {
+        background-color: rgba(0, 0, 0, 0.5);
+    }
+    
+    .modal.show {
+        opacity: 1;
+    }
+    
+    .modal.show .modal-dialog {
+        transform: none;
+    }
+</style>
+

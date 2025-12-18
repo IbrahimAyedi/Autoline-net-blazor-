@@ -1,0 +1,106 @@
+﻿@page "/"
+@using AutoLineClient.Pages.ProductPages
+@using AutoLineClient.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IAuthService AuthService
+<PageTitle>Home - AutoLine</PageTitle>
+
+<div class="home-container">
+    <!-- HERO SECTION -->
+    <section class="hero-section">
+        <div class="hero-overlay"></div>
+        <div class="hero-content">
+            <h1 class="hero-title">Find Your Perfect Vehicle</h1>
+            <p class="hero-subtitle">Discover premium vehicles tailored to your lifestyle. Browse, compare, and find exactly what you're looking for.</p>
+            
+            <div class="hero-actions">
+                <button type="button" class="btn-cta btn-primary-cta" @onclick='@(() => NavigateTo("/front"))'>
+                    <span class="icon me-2">🔎</span>Browse Vehicles
+                </button>
+                @if (IsAdmin)
+                {
+                    <button type="button" class="btn-cta btn-secondary-cta" @onclick='@(() => NavigateTo("/admin/products/add"))'>
+                        <span class="icon me-2">➕</span>List Your Vehicle
+                    </button>
+                }
+            </div>
+        </div>
+    </section>
+
+    <!-- FEATURED CATEGORIES SECTION -->
+    <section class="featured-section">
+        <div class="section-header">
+            <h2 class="section-title">Popular Categories</h2>
+            <p class="section-subtitle">Explore our curated selection of vehicle types</p>
+        </div>
+
+        <div class="categories-grid">
+            <div class="category-card">
+                <div class="category-icon">
+                    🚗
+                </div>
+                <h3 class="category-name">Sedans</h3>
+                <p class="category-desc">Elegant and efficient daily drivers</p>
+            </div>
+
+            <div class="category-card">
+                <div class="category-icon">
+                    ⬜
+                </div>
+                <h3 class="category-name">SUVs</h3>
+                <p class="category-desc">Spacious and versatile for families</p>
+            </div>
+
+            <div class="category-card">
+                <div class="category-icon">
+                    🔥
+                </div>
+                <h3 class="category-name">Sports</h3>
+                <p class="category-desc">High-performance and thrilling rides</p>
+            </div>
+
+            <div class="category-card">
+                <div class="category-icon">
+                    🌬️
+                </div>
+                <h3 class="category-name">Convertibles</h3>
+                <p class="category-desc">Open-air driving experiences</p>
+            </div>
+
+            <div class="category-card">
+                <div class="category-icon">
+                    🧊
+                </div>
+                <h3 class="category-name">Hatchbacks</h3>
+                <p class="category-desc">Compact and fuel-efficient choices</p>
+            </div>
+
+            <div class="category-card">
+                <div class="category-icon">
+                    🚐
+                </div>
+                <h3 class="category-name">Vans</h3>
+                <p class="category-desc">Comfortable and practical transport</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- FEATURED PRODUCTS SECTION -->
+    <section class="products-section">
+        <FeaturedProductsComponent></FeaturedProductsComponent>
+    </section>
+</div>
+
+@code {
+    private bool IsAdmin = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        IsAdmin = authState?.User?.IsInRole("Admin") ?? false;
+    }
+
+    private void NavigateTo(string uri) => Navigation.NavigateTo(uri, forceLoad: false);
+}

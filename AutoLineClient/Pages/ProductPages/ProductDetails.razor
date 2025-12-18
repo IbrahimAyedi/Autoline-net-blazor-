@@ -1,0 +1,71 @@
+@page "/product/{Id:int}"
+@using AutoLineSharedLibrary.Models
+@inject IProductService ProductService
+@inject NavigationManager Navigation
+
+<div class="container mt-4">
+    @if (isLoading)
+    {
+        <div class="alert alert-info">Chargement du produit...</div>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+    else if (product is null)
+    {
+        <div class="alert alert-warning">Produit introuvable.</div>
+    }
+    else
+    {
+        <div class="row">
+            <div class="col-md-6">
+                <img src="@product.ImageUrl" alt="@product.Name" class="img-fluid rounded shadow-sm" />
+            </div>
+            <div class="col-md-6">
+                <h2>@product.Name</h2>
+                <p class="text-muted">@product.Brand</p>
+                <h4 class="text-primary">@product.Price.ToString("N0") DT</h4>
+                <p><strong>Catégorie:</strong> @product.Category?.Name</p>
+                <p><strong>Kilométrage:</strong> @product.Mileage.ToString("N0") km</p>
+                <p><strong>Transmission:</strong> @product.Transmission</p>
+                <p><strong>Carburant:</strong> @product.FuelType</p>
+                <p><strong>État:</strong> @product.Condition</p>
+                <p><strong>Quantité:</strong> @product.Quantity</p>
+                <p>@product.Description</p>
+
+                <AuthorizeView Roles="User">
+                    <Authorized>
+                        <button class="btn btn-primary" disabled="@(product.Quantity == 0)" @onclick="NavigateToOrder">
+                            @(product.Quantity == 0 ? "Rupture de stock" : "Passer commande")
+                        </button>
+                    </Authorized>
+                </AuthorizeView>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Product? product;
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        product = await ProductService.GetProductById(Id);
+        if (product == null)
+        {
+            errorMessage = "Produit introuvable.";
+        }
+        isLoading = false;
+    }
+
+    private void NavigateToOrder()
+    {
+        Navigation.NavigateTo($"/order/create/{Id}");
+    }
+}
+
